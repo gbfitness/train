@@ -216,7 +216,7 @@ summary .wn{font:650 18px ui-serif,"New York",Georgia,serif}
 .amini b{display:block;font:700 20px/1.1 ui-serif,"New York",Georgia,serif;font-variant-numeric:tabular-nums lining-nums}
 .amini span{font-size:12.5px;color:var(--ink2)}
 .pbars{display:flex;flex-direction:column;gap:9px;margin:8px 0 6px}
-.pgroup{margin:12px 0 2px;font-size:12.5px;font-weight:700;color:var(--ink2)}
+.pgroup{display:flex;justify-content:space-between;gap:10px;margin:14px 0 2px;padding-top:10px;border-top:1.5px solid var(--line);font-size:12.5px;font-weight:700;color:var(--ink2)}
 .pbar{display:grid;grid-template-columns:104px 1fr 52px;align-items:center;column-gap:8px;row-gap:0;font-size:12.5px}
 .pbar .pl{color:var(--ink2);line-height:1.2}.pbar .pl b{display:block;color:var(--ink);font-size:13px}
 .pbar .pt{height:12px;border-radius:7px;background:var(--line);overflow:hidden}
@@ -1034,24 +1034,30 @@ function adhRows(v,plan){
   return rows;
 }
 function planAdherence(){
-  var groups=[];
-  Object.keys(S.plans).map(Number).sort(function(a,b){return a-b;}).forEach(function(v){
-    var rows=adhRows(v,S.plans[v]);if(rows.length)groups.push({start:S.plans[v].start,rows:rows});
+  var groups=[],cur=adhRows(S.plan.v,S.plan);
+  groups.push({start:S.plan.start,rows:cur,current:true});
+  Object.keys(S.plans).map(Number).sort(function(a,b){return b-a;}).forEach(function(v){
+    var rows=adhRows(v,S.plans[v]);if(rows.length)groups.push({start:S.plans[v].start,rows:rows,current:false});
   });
-  var cur=adhRows(S.plan.v,S.plan);if(cur.length)groups.push({start:S.plan.start,rows:cur});
   return groups;
 }
+function sumRows(rows){var pl=0,ran=0,hit=0,longest=0;rows.forEach(function(x){pl+=x.plan;ran+=x.ran;if(x.pct>=0.9)hit++;if(x.ran>longest)longest=x.ran;});return {pl:pl,ran:ran,hit:hit,longest:longest,pct:pl>0?Math.round(100*ran/pl):0};}
 function planCard(){
-  var groups=planAdherence();
-  if(!groups.length)return '';
-  var all=[];groups.forEach(function(g){all=all.concat(g.rows);});
-  var pl=0,ran=0,hit=0,longest=0;
-  all.forEach(function(x){pl+=x.plan;ran+=x.ran;if(x.pct>=0.9)hit++;if(x.ran>longest)longest=x.ran;});
-  var tot=pl>0?Math.round(100*ran/pl):0;
-  var body=mini([[hit+' of '+all.length,'runs at 90%+'],[fmtNum(+ran.toFixed(1))+' / '+fmtNum(+pl.toFixed(1)),'miles run / planned'],[fmtNum(+longest.toFixed(1))+' mi','longest run']]);
+  var groups=planAdherence(),multi=groups.length>1;
+  if(!groups.some(function(g){return g.rows.length;}))return '';
+  var scope=(groups.filter(function(g){return g.rows.length;})[0]).rows,t=sumRows(scope);   // the current plan once it has runs, otherwise the latest plan that has
+  var body=mini([[t.hit+' of '+scope.length,'runs at 90%+'],[fmtNum(+t.ran.toFixed(1))+' / '+fmtNum(+t.pl.toFixed(1)),'miles run / planned'],[fmtNum(+t.longest.toFixed(1))+' mi','longest run']]);
   body+='<div class="akey"><span><i style="background:var(--go)"></i>90%+</span><span><i style="background:var(--amber)"></i>60–89%</span><span><i style="background:var(--run)"></i>Under 60%</span></div>';
-  body+=groups.map(function(g,gi){
-    var head=groups.length>1?'<div class="pgroup">'+(gi===0?'First plan':'New plan')+' · from '+esc(fmtShort(parseYmd(g.start)))+'</div>':'';
+  body+=groups.map(function(g){
+    var head='';
+    if(multi){
+      var gt=sumRows(g.rows);
+      head='<div class="pgroup"><span>'+(g.current?'Current plan':'Earlier plan')+' · from '+esc(fmtShort(parseYmd(g.start)))+'</span><span>'+(g.rows.length?gt.pct+'% of miles':'')+'</span></div>';
+    }
+    if(!g.rows.length){
+      var n=proj.seq[0],sd=proj.slots[0];
+      return head+'<div class="note" style="margin:6px 0 10px">No runs on this plan yet.'+(n&&sd?' Next: '+esc(n.title.split(' of ')[0])+', '+esc(n.t)+' '+fmtNum(n.mi)+' mi, '+esc(fmtDate(sd))+'.':'')+'</div>';
+    }
     return head+'<div class="pbars">'+g.rows.map(function(x){
       var w=Math.min(100,Math.round(100*x.pct)),pc=Math.round(100*x.pct),col=x.pct>=0.9?'var(--go)':(x.pct>=0.6?'var(--amber)':'var(--run)');
       return '<div class="pbar"><div class="pl"><b>Run '+(x.k+1)+'</b>'+esc(x.t)+(x.date?' · '+esc(fmtShort(parseYmd(x.date))):'')+'</div>'+
@@ -1060,7 +1066,7 @@ function planCard(){
         '<div class="pm">'+(x.skipped?'0':fmtNum(+x.ran.toFixed(2)))+' of '+fmtNum(+x.plan)+' mi planned</div></div>';
     }).join('')+'</div>';
   }).join('');
-  return aCard('Plan completion',tot+'% <small>of planned miles</small>',body);
+  return aCard('Plan completion',t.pct+'% <small>of planned miles</small>',body);
 }
 function vAnalytics(){
   var h='<button class="link" data-act="tab" data-tab="history" style="padding:0 0 8px">\u2039 History</button><h1>Analytics</h1>';
