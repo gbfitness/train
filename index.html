@@ -216,6 +216,8 @@ summary .wn{font:650 18px ui-serif,"New York",Georgia,serif}
 .amini b{display:block;font:700 20px/1.1 ui-serif,"New York",Georgia,serif;font-variant-numeric:tabular-nums lining-nums}
 .amini span{font-size:12.5px;color:var(--ink2)}
 .pbars{display:flex;flex-direction:column;gap:9px;margin:8px 0 6px}
+.panel label.opt{display:flex;align-items:center;gap:12px;min-height:48px;margin-top:12px;font-size:15px;font-weight:600}
+.panel label.opt input{display:inline-block;width:24px;height:24px;margin:0;padding:0;flex:none;accent-color:var(--run)}
 .pgroup{display:flex;justify-content:space-between;gap:10px;margin:14px 0 2px;padding-top:10px;border-top:1.5px solid var(--line);font-size:12.5px;font-weight:700;color:var(--ink2)}
 .pbar{display:grid;grid-template-columns:104px 1fr 52px;align-items:center;column-gap:8px;row-gap:0;font-size:12.5px}
 .pbar .pl{color:var(--ink2);line-height:1.2}.pbar .pl b{display:block;color:var(--ink);font-size:13px}
@@ -319,34 +321,36 @@ var KEYS=Object.keys(LIFTS);
 
 var DEFAULT_PLAN_START='2026-10-25';   // the day you restarted: your first day back
 var RET_NOTES=['First run back. Very easy effort. Walk breaks are fine. Stop if the foot hurts.','Only do this if the first one felt fine the next day. Stop if the foot hurts.','Keep it easy. Stop if the foot hurts.'];
-/* A plan of exactly K runs, one every other day, built from where you are now (long run about 5 miles).
-   The last 8 runs never change: step-down long run, then a taper ending with a 2 mile shakeout. Before that, a repeating
-   block of 4 runs (easy, steady, easy, long) counted back from the peak long run of 9 miles, so each block's long run
-   is a mile shorter than the next one, never below 4. */
+/* A plan of exactly K runs, one every other day, with a gentle build-up (weekly mileage rises about 25 to 30 percent at most,
+   with a lighter week in the middle). The last 8 runs never change: a step-down long run, then a taper ending with a 2 mile
+   shakeout. Before that, long runs are counted back from the peak long run of 7 miles, alternating 4 and 3 runs apart
+   (so one long run about every 6 to 8 days): 7, 6, 5, 5, then 4. The first run is always short and easy. */
 var EZ='Conversational pace: you can talk in full sentences. Go slower than usual if you get out of breath.';
-var FINAL=[['Easy',4,EZ],['Steady',4.5,'Middle 2 miles at about 8:30. Comfortably hard.'],['Easy',3.5,EZ],
-  ['Long',7,'Step-down long run. Easy pace.'],['Easy',3,EZ],['Steady',3.5,'Middle 1 mile at about 8:15. Short and sharp.'],
-  ['Easy',3,EZ],['Easy',2,'Shakeout: 2 easy miles, loose and relaxed.']];
-function r5(x){return Math.round(x*2)/2;}
+var FINAL=[['Easy',3.5,EZ],['Easy',2.5,EZ],['Easy',2.5,EZ],['Long',5,'Step-down long run. Easy pace.'],['Easy',2.5,EZ],
+  ['Steady',3,'Middle 1 mile at about 8:15. Short and sharp.'],['Easy',2.5,EZ],['Easy',2,'Shakeout: 2 easy miles, loose and relaxed.']];
+var LONGS=[7,6,5,5];
 function genPlan(K){
-  var out=[],b;
+  var out=[],b,j,ld=[];
   function add(t,mi,note){out.push({t:t,mi:mi,note:note||''});}
   if(K<=0)return out;
   if(K<=FINAL.length){FINAL.slice(FINAL.length-K).forEach(function(r){add(r[0],r[1],r[2]);});return out;}
   var B=K-FINAL.length;
+  for(j=0;j<40;j++)ld.push(Math.floor(3.5*j+0.5));   // distance back from the peak long run: 0, 4, 7, 11, 14, 18 ...
   for(b=0;b<B;b++){
-    var d=B-1-b,m=Math.floor(d/4),r=d%4,L=Math.max(4,9-m);
-    var easy=Math.min(3.5,r5(1+0.35*L)),steady=r5(1.5+0.3*L);
-    if(r===0)add('Long',L,m===0?'Longest run of the plan. Easy pace. Walk breaks are fine.':'Easy pace, about 9:15. Walk breaks are fine. Slow down if you get out of breath.');
-    else if(r===2&&b>=2)add('Steady',steady,'Middle '+Math.max(1,Math.round(steady/2))+' mile'+(Math.round(steady/2)>1?'s':'')+' at about 8:45. Comfortably hard.');
-    else add('Easy',Math.min(easy,3.5),EZ);
+    var d=B-1-b,jl=ld.indexOf(d),jn=0;
+    if(b===0){add('Easy',2.5,EZ);continue;}
+    while(jn+1<ld.length&&ld[jn+1]<=d)jn++;                       // the next long run to come
+    var L=LONGS[jn]!==undefined?LONGS[jn]:4,easy=L<=4?3:(L===5?2.5:(L===6?3:2.5));
+    if(jl>=0)add('Long',L,jl===0?'Longest run of the plan. Easy pace. Walk breaks are fine. Practice your race run/walk, for example 8 minutes running, 1 minute walking.':'Easy pace, about 9:15. Walk breaks are fine. Slow down if you get out of breath.');
+    else if(ld[jn+1]-ld[jn]===4&&d===ld[jn]+2)add('Steady',easy,'Middle 1 mile at about 8:45. Comfortably hard.');
+    else add('Easy',easy,EZ);
   }
   FINAL.forEach(function(r){add(r[0],r[1],r[2]);});
   return out;
 }
 function countRunSlots(start,ptr){var n=0,off=0,d;for(d=mid(start);d<RACE;d=addDays(d,1),off++){if(ROT[(ptr+off)%4]==='run')n++;}return n;}
 function makePlan(startStr,v,ptr){return {v:v,start:startStr,runs:genPlan(countRunSlots(parseYmd(startStr),ptr===undefined?2:ptr))};}
-var RACE_NOTE='Goal pace 8:00 per mile, about a 1:45 finish. Go out a little slower for the first 2 miles.';
+var RACE_NOTE='Goal pace 8:00 per mile, about a 1:45 finish. Go out a little slower for the first 2 miles. With long runs topping out around 7 miles, plan a run/walk (for example 8 minutes running, 1 minute walking) and treat 1:45 as a stretch goal.';
 
 /* ---------- helpers ---------- */
 function pad(n){return String(n).padStart(2,'0');}
@@ -388,7 +392,7 @@ function seedBike(d){
 }
 function fresh(){
   var w={},i={};KEYS.forEach(function(k){w[k]=45;i[k]=5;});w.deadlift=95;w.pullup=0;
-  var d={v:3,settings:{weights:w,inc:i,next:'A',lastExport:null,runPause:{on:false,since:null},retCycle:0,retN:2},lifts:[],runs:[],rides:[],rests:[],body:[],rot:{ptr:0},active:null,plan:null,plans:{}};
+  var d={v:3,settings:{weights:w,inc:i,next:'A',lastExport:null,runPause:{on:false,since:null},retCycle:0,retN:2},lifts:[],runs:[],rides:[],rests:[],body:[],rot:{ptr:0},active:null,plan:null};
   seedBike(d);d.rot.ptr=initPtr(d);d.plan=makePlan(today(),1);return d;
 }
 function coerce(o){
@@ -409,7 +413,7 @@ function coerce(o){
         return {k:e.k,w:Number(e.w)||0,done:(Array.isArray(e.done)?e.done:[]).map(Boolean)};})};});
   d.runs=(Array.isArray(o.runs)?o.runs:[]).filter(function(r){return r&&re.test(String(r.date))&&Number(r.miles)>0;}).map(function(r){
     var pid=r.planId?String(r.planId):null;if(pid&&!isPlanId(pid)&&!isOldPlanId(pid)&&!isRetId(pid)&&pid!=='race')pid=null;   // old week-based ids become extra runs
-    return {id:String(r.id||uid()),date:String(r.date),miles:Number(r.miles),secs:Number(r.secs)||0,planId:pid,at:Number(r.at)||0};});
+    return {id:String(r.id||uid()),date:String(r.date),miles:Number(r.miles),secs:Number(r.secs)||0,planId:pid,at:Number(r.at)||0,strides:!!r.strides};});
   d.rides=(Array.isArray(o.rides)?o.rides:[]).filter(function(r){return r&&re.test(String(r.date));}).map(function(r){
     return {id:String(r.id||uid()),date:String(r.date),mins:Number(r.mins)||0,watts:(r.watts!==undefined?Number(r.watts):Number(r.kj))||0,at:Number(r.at)||0};});   // older saves stored the typed number as kj; it was average watts
   d.body=(Array.isArray(o.body)?o.body:[]).filter(function(b){return b&&re.test(String(b.date))&&Number(b.lb)>0;}).map(function(b){
@@ -430,13 +434,8 @@ function coerce(o){
     var busy=d.lifts.some(function(l){return l.date===st;})||d.runs.some(function(r){return r.date===st;})||d.rides.some(function(r){return r.date===st;})||d.rests.indexOf(st)>=0;
     if(today()<=st&&!busy)d.rot.ptr=2;      // the start day is a run day
   }
-  d.plans={};
-  if(o.plans&&typeof o.plans==='object')Object.keys(o.plans).forEach(function(k){
-    var q=o.plans[k];
-    if(/^\d+$/.test(k)&&+k!==d.plan.v&&q&&re.test(String(q.start))&&Array.isArray(q.runs)&&q.runs.every(function(r){return r&&typeof r.t==='string'&&Number(r.mi)>0;}))
-      d.plans[k]={start:String(q.start),runs:q.runs.map(function(r){return {t:String(r.t),mi:Number(r.mi),note:String(r.note||'')};})};
-  });
   d.settings.mig2=planWasNew?true:!!s.mig2;
+  d.settings.mig3=planWasNew?true:!!s.mig3;
   var a=o.active;
   if(a&&Array.isArray(a.ex)&&a.ex.every(function(e){return e&&LIFTS[e.k]&&Array.isArray(e.done);})){
     d.active={type:a.type==='B'?'B':'A',startedAt:Number(a.startedAt)||Date.now(),date:re.test(String(a.date))?a.date:today(),
@@ -484,20 +483,30 @@ function planIdx(id){var m=/^p(\d+)_(\d+)$/.exec(id||'');return (m&&+m[1]===S.pl
 function doneRun(id){return S.runs.filter(function(r){return r.planId===id;})[0]||null;}
 function doneItems(){var out=[];S.plan.runs.forEach(function(r,i){if(doneRun(pid(i)))out.push(i);});return out;}
 function lastDoneIdx(){var d=doneItems();return d.length?d[d.length-1]:-1;}
+var STRIDES='Option: finish with 4 to 6 strides, about 20 seconds fast but relaxed, walking back between each.';
+function withOpt(t,note){
+  note=note||'';
+  if(t==='Easy')return (note?note+' ':'')+STRIDES;
+  if(t==='Long'){
+    var o=/^Longest run/.test(note)?'Option: if your earlier long runs felt easy and your groin is fine, stretch this to 8 or 9 miles.':
+      (/^Step-down/.test(note)?'Option: if you feel good, make this 6 miles.':'Option: if it feels easy and your groin is fine, add up to 1 extra mile.');
+    return (note?note+' ':'')+o;
+  }
+  return note;
+}
 function extraDesc(){return {id:'',t:'Easy',mi:3,note:'',title:'Extra run',orig:-1};}
-function planDesc(i,n,T){var r=S.plan.runs[i];return {id:pid(i),t:r.t,mi:r.mi,note:r.note,title:'Run '+n+' of '+T,orig:i,n:n};}
+function planDesc(i,n,T){var r=S.plan.runs[i];return {id:pid(i),t:r.t,mi:r.mi,note:withOpt(r.t,r.note),title:'Run '+n+' of '+T,orig:i,n:n};}
 function planById(id){
   if(id==='race')return {idx:-1,t:'Race',mi:13.1,note:'Miami Half Marathon. '+RACE_NOTE,title:'Race day'};
   var i=planIdx(id);if(i<0||!S.plan.runs[i])return null;
   var r=S.plan.runs[i],k=doneItems().indexOf(i),title='Run '+(i+1);
   if(k>=0)title='Run '+(k+1)+' of '+planTotals().total;
   else{var q=(proj.paused?proj.hypSeq:proj.seq).filter(function(x){return x.orig===i;})[0];if(q)title=q.title;}
-  return {idx:i,t:r.t,mi:r.mi,note:r.note,title:title};
+  return {idx:i,t:r.t,mi:r.mi,note:withOpt(r.t,r.note),title:title};
 }
 /* Start a fresh plan on the first free day (today, unless today is already taken): that day is a run day. */
 function restartPlan(){
   var ff=firstFree(),prev=doneTypesOn(ymd(addDays(ff,-1))),ptr=prev.indexOf('run')>=0?3:2;   // the day after a run is a lift day
-  if(S.plan&&doneItems().length){S.plans[S.plan.v]={start:S.plan.start,runs:S.plan.runs};}   // keep it so the progress chart still shows it
   S.rot.ptr=ptr;S.settings.runPause={on:false,since:null};
   S.plan=makePlan(ymd(ff),(S.plan?S.plan.v:0)+1,ptr);
 }
@@ -749,7 +758,7 @@ function workoutView(a){
 }
 
 /* ---------- views: run ---------- */
-function doneLine(d){return '<div class="done-line">Done '+fmtDate(d.date)+': '+fmtNum(d.miles)+' mi'+(d.secs?' in '+fmtDur(d.secs)+' ('+paceOf(d.miles,d.secs)+' per mile)':'')+'</div>';}
+function doneLine(d){return '<div class="done-line">Done '+fmtDate(d.date)+': '+fmtNum(d.miles)+' mi'+(d.secs?' in '+fmtDur(d.secs)+' ('+paceOf(d.miles,d.secs)+' per mile)':'')+(d.strides?', plus strides':'')+'</div>';}
 function runRow(n,id,t,mi,note,d,planned){
   var status=d?doneLine(d):(planned?'<div class="note">Planned '+fmtDate(planned)+'</div>':'');
   return '<div class="prow'+(d?' done':'')+'"><div style="flex:1;min-width:0"><b>Run '+n+': '+t+', '+fmtNum(mi)+' mi</b>'+
@@ -1024,49 +1033,42 @@ function barSvg(o){
 }
 function aCard(title,val,body){return '<div class="acard"><div class="ahead"><div class="at">'+title+'</div>'+(val?'<div class="av">'+val+'</div>':'')+'</div>'+body+'</div>';}
 function mini(items){return '<div class="amini">'+items.map(function(x){return '<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';}).join('')+'</div>';}
-function adhRows(v,plan){
+function planAdherence(){
+  // The current plan only: runs from before the last restart are not part of the analytics.
   var rows=[],last=-1,i;
-  plan.runs.forEach(function(x,j){if(doneRun('p'+v+'_'+(j+1)))last=j;});
+  S.plan.runs.forEach(function(x,j){if(doneRun(pid(j)))last=j;});
   for(i=0;i<=last;i++){
-    var pl=plan.runs[i],r=doneRun('p'+v+'_'+(i+1));
-    rows.push({k:i,t:pl.t,date:r?r.date:'',plan:pl.mi,ran:r?r.miles:0,skipped:!r,pct:r&&pl.mi>0?r.miles/pl.mi:0});
+    var pl=S.plan.runs[i],r=doneRun(pid(i));
+    rows.push({k:i,t:pl.t,date:r?r.date:'',plan:pl.mi,ran:r?r.miles:0,skipped:!r,strides:!!(r&&r.strides),pct:r&&pl.mi>0?r.miles/pl.mi:0});
   }
   return rows;
 }
-function planAdherence(){
-  var groups=[],cur=adhRows(S.plan.v,S.plan);
-  groups.push({start:S.plan.start,rows:cur,current:true});
-  Object.keys(S.plans).map(Number).sort(function(a,b){return b-a;}).forEach(function(v){
-    var rows=adhRows(v,S.plans[v]);if(rows.length)groups.push({start:S.plans[v].start,rows:rows,current:false});
-  });
-  return groups;
+function extraRuns(){   // runs since the plan started that are not one of its planned runs
+  return S.runs.filter(function(r){return r.date>=S.plan.start&&r.planId!=='race'&&planIdx(r.planId)<0;}).sort(function(a,b){return a.date.localeCompare(b.date)||a.at-b.at;});
 }
-function sumRows(rows){var pl=0,ran=0,hit=0,longest=0;rows.forEach(function(x){pl+=x.plan;ran+=x.ran;if(x.pct>=0.9)hit++;if(x.ran>longest)longest=x.ran;});return {pl:pl,ran:ran,hit:hit,longest:longest,pct:pl>0?Math.round(100*ran/pl):0};}
 function planCard(){
-  var groups=planAdherence(),multi=groups.length>1;
-  if(!groups.some(function(g){return g.rows.length;}))return '';
-  var scope=(groups.filter(function(g){return g.rows.length;})[0]).rows,t=sumRows(scope);   // the current plan once it has runs, otherwise the latest plan that has
-  var body=mini([[t.hit+' of '+scope.length,'runs at 90%+'],[fmtNum(+t.ran.toFixed(1))+' / '+fmtNum(+t.pl.toFixed(1)),'miles run / planned'],[fmtNum(+t.longest.toFixed(1))+' mi','longest run']]);
-  body+='<div class="akey"><span><i style="background:var(--go)"></i>90%+</span><span><i style="background:var(--amber)"></i>60–89%</span><span><i style="background:var(--run)"></i>Under 60%</span></div>';
-  body+=groups.map(function(g){
-    var head='';
-    if(multi){
-      var gt=sumRows(g.rows);
-      head='<div class="pgroup"><span>'+(g.current?'Current plan':'Earlier plan')+' · from '+esc(fmtShort(parseYmd(g.start)))+'</span><span>'+(g.rows.length?gt.pct+'% of miles':'')+'</span></div>';
-    }
-    if(!g.rows.length){
-      var n=proj.seq[0],sd=proj.slots[0];
-      return head+'<div class="note" style="margin:6px 0 10px">No runs on this plan yet.'+(n&&sd?' Next: '+esc(n.title.split(' of ')[0])+', '+esc(n.t)+' '+fmtNum(n.mi)+' mi, '+esc(fmtDate(sd))+'.':'')+'</div>';
-    }
-    return head+'<div class="pbars">'+g.rows.map(function(x){
+  var rows=planAdherence(),ex=extraRuns();
+  var pl=0,ran=0,hit=0,longest=0;
+  rows.forEach(function(x){pl+=x.plan;ran+=x.ran;if(x.pct>=0.9)hit++;if(x.ran>longest)longest=x.ran;});
+  ex.forEach(function(r){if(r.miles>longest)longest=r.miles;});
+  var tot=pl>0?Math.round(100*ran/pl):0,body='';
+  if(rows.length){
+    body=mini([[hit+' of '+rows.length,'runs at 90%+'],[fmtNum(+ran.toFixed(1))+' / '+fmtNum(+pl.toFixed(1)),'miles run / planned'],[fmtNum(+longest.toFixed(1))+' mi','longest run']])+
+    '<div class="akey"><span><i style="background:var(--go)"></i>90%+</span><span><i style="background:var(--amber)"></i>60–89%</span><span><i style="background:var(--run)"></i>Under 60%</span></div>'+
+    '<div class="pbars">'+rows.map(function(x){
       var w=Math.min(100,Math.round(100*x.pct)),pc=Math.round(100*x.pct),col=x.pct>=0.9?'var(--go)':(x.pct>=0.6?'var(--amber)':'var(--run)');
       return '<div class="pbar"><div class="pl"><b>Run '+(x.k+1)+'</b>'+esc(x.t)+(x.date?' · '+esc(fmtShort(parseYmd(x.date))):'')+'</div>'+
         '<div class="pt" role="img" aria-label="Run '+(x.k+1)+': '+(x.skipped?'skipped':pc+' percent of '+x.plan+' miles')+'"><div class="pf" style="width:'+w+'%;background:'+col+'"></div></div>'+
         '<div class="pp">'+(x.skipped?'skipped':pc+'%')+'</div>'+
-        '<div class="pm">'+(x.skipped?'0':fmtNum(+x.ran.toFixed(2)))+' of '+fmtNum(+x.plan)+' mi planned</div></div>';
+        '<div class="pm">'+(x.skipped?'0':fmtNum(+x.ran.toFixed(2)))+' of '+fmtNum(+x.plan)+' mi planned'+(x.strides?' · strides':'')+'</div></div>';
     }).join('')+'</div>';
-  }).join('');
-  return aCard('Plan completion',t.pct+'% <small>of planned miles</small>',body);
+  }else{
+    var n=proj.seq[0],sd=proj.slots[0];
+    body='<div class="note" style="margin:6px 0 10px">No plan runs logged yet.'+(n&&sd?' Next: Run '+esc(n.title.replace(/^Run (\d+).*$/,'$1'))+', '+esc(n.t)+' '+fmtNum(n.mi)+' mi, '+esc(fmtDate(sd))+'.':'')+'</div>';
+  }
+  if(ex.length)body+='<div class="pgroup"><span>Extra runs (not on the plan)</span><span>'+fmtNum(+ex.reduce(function(a,r){return a+r.miles;},0).toFixed(1))+' mi</span></div>'+
+    '<div class="pbars">'+ex.map(function(r){return '<div class="pbar" style="grid-template-columns:1fr auto"><div class="pl"><b>'+esc(fmtShort(parseYmd(r.date)))+'</b></div><div class="pp" style="font-weight:500">'+fmtNum(+r.miles.toFixed(2))+' mi'+(r.secs>0?' · '+fmtPace(r.secs/r.miles):'')+(r.strides?' · strides':'')+'</div></div>';}).join('')+'</div>';
+  return aCard('Plan completion',rows.length?tot+'% <small>of planned miles</small>':'',body);
 }
 function vAnalytics(){
   var h='<button class="link" data-act="tab" data-tab="history" style="padding:0 0 8px">\u2039 History</button><h1>Analytics</h1>';
@@ -1100,7 +1102,7 @@ function vAnalytics(){
   }
 
   /* running */
-  var runs=S.runs.slice(),timed=runs.filter(function(r){return r.secs>0&&r.miles>0;});
+  var runs=S.runs.filter(function(r){return r.date>=S.plan.start;}),timed=runs.filter(function(r){return r.secs>0&&r.miles>0;});
   R+=planCard();
   if(!runs.length)R+='<div class="aempty">No runs yet.</div>';
   else{
@@ -1261,6 +1263,7 @@ function runSheet(planId,existing){
     '<div class="row2"><div><label for="f-min">Minutes</label><input id="f-min" inputmode="numeric" value="'+(secs?Math.floor(secs/60):'')+'"></div>'+
     '<div><label for="f-sec">Seconds</label><input id="f-sec" inputmode="numeric" value="'+(secs?pad(secs%60):'')+'"></div></div>'+
     '<div class="pace" id="pace"></div>'+
+    ((!p||p.t==='Easy')?'<label class="opt" for="f-str"><input type="checkbox" id="f-str"'+(ex&&ex.strides?' checked':'')+'> Finished with strides</label>':'')+
     '<button class="btn run" data-act="saveRun">Save run</button>'+
     (ex?'<button class="btn danger" data-act="delRunFromSheet">Delete this run</button>':'')+
     '<button class="btn ghost" data-act="close">Cancel</button>');
@@ -1421,8 +1424,9 @@ var A={
     if(!(mi>0)){toast('Enter the distance in miles.');return;}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast('Pick a date.');return;}
     var s=ui.sheet,ex=s.id?S.runs.filter(function(r){return r.id===s.id;})[0]:null,made=null,pr=runPriors();
-    if(ex){ex.miles=mi;ex.secs=secs;ex.date=date;}
-    else{made={id:uid(),date:date,miles:mi,secs:secs,planId:s.planId||null,at:Date.now()};S.runs.push(made);advance('run',date);}
+    var sb=document.getElementById('f-str'),str=!!(sb&&sb.checked);
+    if(ex){ex.miles=mi;ex.secs=secs;ex.date=date;ex.strides=str;}
+    else{made={id:uid(),date:date,miles:mi,secs:secs,planId:s.planId||null,at:Date.now(),strides:str};S.runs.push(made);advance('run',date);}
     clearRest(date);
     save();closeSheet();render();
     if(made)celebrateRun(made,pr);
@@ -1556,11 +1560,19 @@ document.addEventListener('toggle',function(e){
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js');}catch(e){}
 if(S.active)ui.tab='lift';
+var gentle=!S.settings.mig3;
+if(gentle){   // one time: swap the runs still to come for the gentler build-up; finished runs stay as logged
+  S.settings.mig3=true;
+  var kd=lastDoneIdx()+1,rest=S.plan.runs.length-kd;
+  if(rest>0){var tl=genPlan(rest);if(kd>0)tl[0].note='Keep this one short and easy. Skip it if anything feels tight.';S.plan.runs=S.plan.runs.slice(0,kd).concat(tl);}
+  save();
+}
 render();
+if(gentle)toast('Run plan updated: a gentler build-up.');
 if(!S.settings.mig2){
   S.settings.mig2=true;save();
   ask('Running is now every other day. Rebuild your run plan from today?','Rebuild plan',function(){restartPlan();save();render();toast('New plan built from today.');},false,
-    'The new plan starts at your current level and builds to a 9 mile long run. Your finished runs stay in the progress chart and History. You can also do this later with Restart plan from today on the Run tab.');
+    'The new plan starts at your current level and builds to a 9 mile long run. Your finished runs stay in History but leave the analytics. You can also do this later with Restart plan from today on the Run tab.');
 }
 })();
 </script>
