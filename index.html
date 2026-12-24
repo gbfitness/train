@@ -1034,13 +1034,12 @@ function barSvg(o){
 function aCard(title,val,body){return '<div class="acard"><div class="ahead"><div class="at">'+title+'</div>'+(val?'<div class="av">'+val+'</div>':'')+'</div>'+body+'</div>';}
 function mini(items){return '<div class="amini">'+items.map(function(x){return '<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';}).join('')+'</div>';}
 function planAdherence(){
-  // The current plan only: runs from before the last restart are not part of the analytics.
-  var rows=[],last=-1,i;
-  S.plan.runs.forEach(function(x,j){if(doneRun(pid(j)))last=j;});
-  for(i=0;i<=last;i++){
-    var pl=S.plan.runs[i],r=doneRun(pid(i));
-    rows.push({k:i,t:pl.t,date:r?r.date:'',plan:pl.mi,ran:r?r.miles:0,skipped:!r,strides:!!(r&&r.strides),pct:r&&pl.mi>0?r.miles/pl.mi:0});
-  }
+  // Runs you actually did on the current plan, numbered the same way as the Run tab. Missed runs are left out.
+  var rows=[];
+  doneItems().forEach(function(idx,k){
+    var pl=S.plan.runs[idx],r=doneRun(pid(idx));
+    rows.push({k:k,t:pl.t,date:r.date,plan:pl.mi,ran:r.miles,skipped:false,strides:!!r.strides,pct:pl.mi>0?r.miles/pl.mi:0});
+  });
   return rows;
 }
 function extraRuns(){   // runs since the plan started that are not one of its planned runs
