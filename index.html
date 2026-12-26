@@ -533,10 +533,12 @@ function buildProj(){
   }else{
     slots=slotsFrom(ff,ptr);
     var Kt=S.plan.runs.length,done=doneItems(),f=(done.length?done[done.length-1]:-1)+1,R=Kt-f,M=slots.length;
-    var lead=Math.max(0,M-R),base=Math.max(Kt-M,f),T=done.length+(Kt-base);
-    for(j=0;j<lead;j++)seq.push(extraDesc());
+    var base=Math.max(Kt-M,f),T=done.length+(Kt-base);
     for(j=base;j<Kt;j++)seq.push(planDesc(j,done.length+(j-base)+1,T));
-    slots.forEach(function(ds,q){days[ds].run=seq[q];});
+    // The next run day always gets the next plan run. If there are more run days than plan runs left,
+    // the spare days are at the end (the day before the race), and those become an easy bike day.
+    slots.forEach(function(ds,q){if(seq[q])days[ds].run=seq[q];else days[ds]={step:'bike',swapped:true};});
+    slots=slots.slice(0,seq.length);
   }
   return {days:days,slots:slots,seq:seq,hypSeq:hypSeq,hypM:hypM,M:slots.length,ff:ff,paused:pz};
 }
